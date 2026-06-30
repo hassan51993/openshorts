@@ -1,0 +1,53 @@
+{
+  "_comment": "Topic bank for the LinkedIn auto-poster. Each entry is a (field, angle) seed the AI turns into a fresh, human-sounding post. Add/remove freely. The poster rotates through this list in order, so the mix you put here is the mix you'll get over time.",
+  "topics": [
+    {
+      "field": "AI video / OpenShorts",
+      "angle": "The unglamorous engineering behind 'AI editing' — the gap between a slick demo and a tool that actually ships. Mention a concrete, specific struggle (e.g. keeping a face centered in a 9:16 crop)."
+    },
+    {
+      "field": "AI video / OpenShorts",
+      "angle": "Why short vertical video is eating long-form attention, and what creators in the MENA region get wrong about repurposing long videos into Shorts/Reels."
+    },
+    {
+      "field": "AI video / OpenShorts",
+      "angle": "A behind-the-scenes lesson from building OpenShorts: a bug, a wrong assumption, or a feature users wanted that you didn't expect."
+    },
+    {
+      "field": "AI / software engineering",
+      "angle": "What the 'AI will replace developers' crowd misses — the bottleneck moved to judgment, architecture, and verification, not typing."
+    },
+    {
+      "field": "AI / software engineering",
+      "angle": "A practical, slightly contrarian take on using AI coding tools day-to-day: where they genuinely save time and where they quietly cost you."
+    },
+    {
+      "field": "AI / software engineering",
+      "angle": "How a solo or small-team engineer in Egypt can ship production-grade AI features without a big budget — specific tools and trade-offs."
+    },
+    {
+      "field": "Business / entrepreneurship",
+      "angle": "The discipline of building a startup under constraints in Egypt — no long runway, every decision has a real cost, and why that's an advantage."
+    },
+    {
+      "field": "Business / entrepreneurship",
+      "angle": "A lesson about customers: what they say they want vs. what they actually pay for. Use a concrete moment, not theory."
+    },
+    {
+      "field": "Business / entrepreneurship",
+      "angle": "Bootstrapping vs. raising money for an Egyptian founder — an honest, non-cliche perspective."
+    },
+    {
+      "field": "Non-banking financial products (تمويل غير مصرفي) / fintech",
+      "angle": "Why non-banking financial services (consumer finance, microfinance, leasing, BNPL) are becoming the more interesting half of fintech in Egypt, and the FRA's role in making the sector investable."
+    },
+    {
+      "field": "Non-banking financial products (تمويل غير مصرفي) / fintech",
+      "angle": "The hard problem of underwriting someone with no credit history in a cash economy — why it's a data problem and a trust problem at once."
+    },
+    {
+      "field": "Non-banking financial products (تمويل غير مصرفي) / fintech",
+      "angle": "Financial inclusion in Egypt beyond the buzzword: what real 'access' looks like for a small merchant or an unbanked family, and where technology actually helps."
+    }
+  ]
+}
