@@ -3,9 +3,9 @@
 LinkedIn auto-poster for OpenShorts.
 
 Generates a fresh, human-sounding LinkedIn post (English + Arabic, tuned for an
-Egyptian audience) using Gemini, then publishes it to LinkedIn through the
-Upload-Post API — the same vendor the main app already uses for social
-distribution.
+Egyptian audience) using Claude (the Anthropic API), then publishes it to
+LinkedIn through the Upload-Post API — the same vendor the main app already uses
+for social distribution.
 
 Designed to run unattended on a schedule (see .github/workflows/linkedin-autopost.yml).
 It rotates through automation/topics.json so it never repeats the same angle two
@@ -13,12 +13,12 @@ posts in a row, and records what it posted in automation/state.json.
 
 Environment variables
 ---------------------
-  GEMINI_API_KEY        (required)  Google Gemini API key.
+  ANTHROPIC_API_KEY     (required)  Anthropic (Claude) API key.
   UPLOAD_POST_API_KEY   (required for publishing)  Upload-Post API key.
   UPLOAD_POST_USER      (required for publishing)  Upload-Post profile/user that
                                                    has LinkedIn connected.
   LANG_MODE             (optional)  bilingual | en | ar | alternate.  Default: bilingual.
-  GEMINI_MODEL          (optional)  Default: gemini-2.5-flash.
+  ANTHROPIC_MODEL       (optional)  Default: claude-opus-4-8.
   INTERVAL_DAYS         (optional)  Minimum days between posts. Default: 3.
   UPLOAD_POST_TEXT_URL  (optional)  Override the text-post endpoint.
 
@@ -79,7 +79,7 @@ def days_since(date_str):
 
 
 # --------------------------------------------------------------------------- #
-# Post generation (Gemini)
+# Post generation (Claude / Anthropic)
 # --------------------------------------------------------------------------- #
 def build_prompt(topic, lang_mode, recent_history):
     field = topic.get("field", "")
@@ -110,15 +110,12 @@ def build_prompt(topic, lang_mode, recent_history):
             + "\n- ".join(recent_history[-6:])
         )
 
-    return f"""You are ghost-writing a LinkedIn post for a technical founder based in Egypt.
+    # Stable persona + style rules live in the system prompt; only the per-post
+    # topic/language/history go in the user turn.
+    system = """You are ghost-writing LinkedIn posts for a technical founder based in Egypt.
 His audience is mostly Egyptian (founders, engineers, finance/fintech people).
 
-TOPIC FIELD: {field}
-ANGLE FOR THIS POST: {angle}
-
-{lang_rule}
-
-Make it read like a real person wrote it on his phone — NOT like AI. To do that:
+Make every post read like a real person wrote it on his phone — NOT like AI. To do that:
 - Open with a specific, concrete hook (a number, a moment, a small confession). No generic "In today's fast-paced world" openers.
 - Have ONE clear opinion or insight. Don't hedge everything.
 - Vary sentence length. Mix short punchy lines with one or two longer ones.
@@ -128,23 +125,33 @@ Make it read like a real person wrote it on his phone — NOT like AI. To do tha
 - Add 2-4 relevant hashtags at the very end (mix English and Arabic where it fits).
 
 Avoid these AI tells: em-dash overuse, "Let's dive in", "game-changer", "the truth is", "here's the thing", three-item lists in every paragraph, emoji spam (one or two max, or none).
-{avoid}
 
 Return ONLY the final post text, ready to paste. No preamble, no quotes around it, no explanation."""
 
+    user = f"""TOPIC FIELD: {field}
+ANGLE FOR THIS POST: {angle}
+
+{lang_rule}{avoid}"""
+
+    return system, user
+
 
 def generate_post(topic, lang_mode, recent_history, api_key, model_name):
-    from google import genai  # imported lazily so --help works without the SDK
+    import anthropic  # imported lazily so --help works without the SDK
 
-    client = genai.Client(api_key=api_key)
-    prompt = build_prompt(topic, lang_mode, recent_history)
+    client = anthropic.Anthropic(api_key=api_key)
+    system, user = build_prompt(topic, lang_mode, recent_history)
 
-    log(f"🤖 Generating post  [field={topic.get('field')!r}  lang={lang_mode}]")
-    response = client.models.generate_content(
+    log(f"🤖 Generating post with {model_name}  [field={topic.get('field')!r}  lang={lang_mode}]")
+    response = client.messages.create(
         model=model_name,
-        contents=[prompt],
+        max_tokens=2000,
+        system=system,
+        messages=[{"role": "user", "content": user}],
     )
-    text = (response.text or "").strip()
+
+    # Adaptive thinking / multiple blocks are possible — keep only text blocks.
+    text = "\n".join(b.text for b in response.content if b.type == "text").strip()
 
     # Strip accidental markdown fences / wrapping quotes.
     if text.startswith("```"):
@@ -154,7 +161,7 @@ def generate_post(topic, lang_mode, recent_history, api_key, model_name):
     text = text.strip().strip('"').strip()
 
     if not text:
-        raise RuntimeError("Gemini returned an empty post.")
+        raise RuntimeError("Claude returned an empty post.")
     return text
 
 
@@ -198,13 +205,13 @@ def main():
     force = "--force" in sys.argv
 
     lang_mode = os.environ.get("LANG_MODE", "bilingual").strip().lower()
-    model_name = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    model_name = os.environ.get("ANTHROPIC_MODEL", "claude-opus-4-8").strip()
     interval_days = int(os.environ.get("INTERVAL_DAYS", "3"))
     text_url = os.environ.get("UPLOAD_POST_TEXT_URL", DEFAULT_TEXT_URL).strip()
 
-    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not gemini_key:
-        log("❌ GEMINI_API_KEY is not set.")
+    anthropic_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not anthropic_key:
+        log("❌ ANTHROPIC_API_KEY is not set.")
         sys.exit(1)
 
     topics_doc = load_json(TOPICS_PATH, {"topics": []})
@@ -232,7 +239,7 @@ def main():
         effective_lang = "en" if post_count % 2 == 0 else "ar"
 
     post_text = generate_post(
-        topic, effective_lang, state.get("history", []), gemini_key, model_name
+        topic, effective_lang, state.get("history", []), anthropic_key, model_name
     )
 
     log("\n" + "=" * 70 + "\n" + post_text + "\n" + "=" * 70 + "\n")

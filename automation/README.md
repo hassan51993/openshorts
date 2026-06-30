@@ -16,7 +16,7 @@ GitHub Actions (cron, daily)
         ▼
 automation/linkedin_autopost.py
         │  1. picks the next topic from topics.json (rotates, no repeats)
-        │  2. asks Gemini to write a human-sounding post
+        │  2. asks Claude (Anthropic API) to write a human-sounding post
         │  3. publishes it to LinkedIn via Upload-Post
         ▼
 automation/state.json  ← records what was posted & when (committed back)
@@ -44,7 +44,7 @@ In GitHub: **Settings → Secrets and variables → Actions → New repository s
 
 | Secret | Value |
 |--------|-------|
-| `GEMINI_API_KEY` | Your Google Gemini API key |
+| `ANTHROPIC_API_KEY` | Your Anthropic (Claude) API key |
 | `UPLOAD_POST_API_KEY` | Your Upload-Post API key |
 | `UPLOAD_POST_USER` | Your Upload-Post user/profile name |
 
@@ -65,12 +65,12 @@ That's it. From then on it posts on its own every 3 days.
 | Topics / angles | edit `automation/topics.json` |
 | Tone & anti-AI rules | the prompt in `automation/linkedin_autopost.py` (`build_prompt`) |
 | Posting time | the `cron:` line in the workflow |
-| Gemini model | `GEMINI_MODEL` env (default `gemini-2.5-flash`) |
+| Claude model | `ANTHROPIC_MODEL` env (default `claude-opus-4-8`) |
 
 ## Run locally (optional)
 
 ```bash
-export GEMINI_API_KEY=...           # required
+export ANTHROPIC_API_KEY=...        # required
 export UPLOAD_POST_API_KEY=...      # required to actually publish
 export UPLOAD_POST_USER=...
 python automation/linkedin_autopost.py --dry-run   # generate only, no posting
