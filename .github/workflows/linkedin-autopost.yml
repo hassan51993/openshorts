@@ -1,0 +1,70 @@
+name: LinkedIn Auto Post
+
+# Publishes a fresh, AI-written-but-human-sounding LinkedIn post every 3 days.
+# Runs fully unattended once the three repo secrets are set (see automation/README.md).
+
+on:
+  schedule:
+    # Runs daily at 08:00 UTC. The script itself enforces the real cadence
+    # (INTERVAL_DAYS, default 3) using automation/state.json, so cron drift or
+    # month boundaries never break the "every 3 days" rule.
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Post now, ignore the 3-day interval"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Generate only (print the post, don't publish)"
+        type: boolean
+        default: false
+
+# Needed so the job can commit the updated state.json back to the repo.
+permissions:
+  contents: write
+
+# Never run two posters at once.
+concurrency:
+  group: linkedin-autopost
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install "google-genai==1.75.0" "httpx==0.28.1"
+
+      - name: Generate and publish
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          LANG_MODE: bilingual
+          INTERVAL_DAYS: "3"
+        run: |
+          python automation/linkedin_autopost.py \
+            ${{ (github.event_name == 'workflow_dispatch' && inputs.force == true) && '--force' || '' }} \
+            ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run == true) && '--dry-run' || '' }}
+
+      - name: Commit updated state
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add automation/state.json
+          if git diff --staged --quiet; then
+            echo "No state change to commit."
+          else
+            git commit -m "chore(autopost): update LinkedIn post state [skip ci]"
+            git push
+          fi
